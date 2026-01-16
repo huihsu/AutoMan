@@ -31,6 +31,7 @@ class AutoMan:
         self.verbose = verbose
         self.programs_found: Set[str] = set()
         self.manpages_generated: List[str] = []
+        self._actual_manpage_dir = None  # Will be set when saving first manpage
         
     def log(self, message: str):
         """Print log message if verbose mode is enabled"""
@@ -158,8 +159,13 @@ The following information was obtained from the program's help output:
 .PP
 .nf
 '''
-            # Escape special characters and format help text
-            escaped_help = help_text.replace('\\', '\\\\').replace('.', '\\&.')
+            # Escape special characters for groff format
+            # Backslash must be escaped first
+            escaped_help = help_text.replace('\\', '\\\\')
+            # Escape dots at line start (groff control character)
+            escaped_help = escaped_help.replace('\n.', '\n\\&.')
+            # Escape single quotes at line start
+            escaped_help = escaped_help.replace("\n'", "\n\\&'")
             manpage += escaped_help
             manpage += '''
 .fi
@@ -193,9 +199,13 @@ Other related commands may be available. Use 'man -k {program_name}' to search.
             # Create manpage directory if it doesn't exist
             # Man pages should be in a man1 subdirectory
             manpage_dir_path = Path(self.manpage_dir)
-            if not manpage_dir_path.name.startswith('man'):
+            # Check if the path already ends with a man section directory (man1, man2, etc.)
+            if not manpage_dir_path.name.startswith('man') or not manpage_dir_path.name[3:].isdigit():
                 manpage_dir_path = manpage_dir_path / 'man1'
             manpage_dir_path.mkdir(parents=True, exist_ok=True)
+            
+            # Store the actual directory where files are saved
+            self._actual_manpage_dir = str(manpage_dir_path)
             
             # Save man page
             manpage_file = manpage_dir_path / f"{program_name}.1"
@@ -261,9 +271,13 @@ Other related commands may be available. Use 'man -k {program_name}' to search.
         print(f"Successfully generated {success_count} man pages")
         print(f"\nYou can now view man pages with: man <program_name>")
         
-        if self.manpage_dir != "/usr/share/man/man1" and self.manpage_dir not in os.environ.get('MANPATH', ''):
-            print(f"\nNote: You may need to add {self.manpage_dir} to your MANPATH:")
-            print(f"  export MANPATH={self.manpage_dir}:$MANPATH")
+        # Get the actual directory where files were saved
+        actual_dir = self._actual_manpage_dir or self.manpage_dir
+        parent_dir = str(Path(actual_dir).parent) if self._actual_manpage_dir else self.manpage_dir
+        
+        if parent_dir != "/usr/share/man" and parent_dir not in os.environ.get('MANPATH', ''):
+            print(f"\nNote: You may need to add {parent_dir} to your MANPATH:")
+            print(f"  export MANPATH={parent_dir}:$MANPATH")
 
 
 def main():

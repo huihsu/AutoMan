@@ -15,7 +15,10 @@ MANPAGE_DIRECTORY = os.environ.get('AUTOMAN_MANPAGE_DIR', '/usr/local/share/man'
 AI_MODEL = os.environ.get('AUTOMAN_AI_MODEL', 'gpt-3.5-turbo')
 
 # Maximum number of programs to process (0 means no limit)
-MAX_PROGRAMS = int(os.environ.get('AUTOMAN_MAX_PROGRAMS', '0'))
+try:
+    MAX_PROGRAMS = int(os.environ.get('AUTOMAN_MAX_PROGRAMS', '0'))
+except ValueError:
+    MAX_PROGRAMS = 0
 
 # Excluded programs (common system binaries that don't need man pages)
 EXCLUDED_PROGRAMS = {
